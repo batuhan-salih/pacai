@@ -1,4 +1,5 @@
 """
+Start a simple HTTP server that serves a web UI for viewing capture tournament results.
 A simple HTTP server for viewing the results of a Capture tournament in a web browser.
 
 The web UI ('--ui-dir') is copied into a 'code' directory inside a temporary directory and served from there,
@@ -14,11 +15,12 @@ import sys
 import typing
 
 import edq.util.dirent
+
 import pacai.core.log
 
 DEFAULT_UI_DIR: str = os.getcwd()
 DEFAULT_RESULTS_DIR: str = os.path.join("tournament-output")
-UI_CODE_DIR: str = 'code'
+UI_CODE_DIR: str = 'ui'
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     """ A request handler that serves static files from 'ui_dir'. """
@@ -41,11 +43,11 @@ def run(args: argparse.Namespace) -> int:
     if (args.tournament_output_dir is not None):
         tournament_output_dir = os.path.abspath(args.tournament_output_dir)
         edq.util.dirent.remove(ui_tournament_output_temp_dir)
-        os.symlink(tournament_output_dir, ui_tournament_output_temp_dir, target_is_directory = True)
+        edq.util.dirent.mkdir(tournament_output_dir)
+        os.symlink(tournament_output_dir, ui_tournament_output_temp_dir)
 
     Handler.ui_dir = ui_temp_dir
     with http.server.HTTPServer(("", args.port), Handler) as httpd:
-
         url = f"http://127.0.0.1:{args.port}"
 
         print()
@@ -97,9 +99,7 @@ def _parse_args(parser: argparse.ArgumentParser) -> argparse.Namespace:
 def _get_parser() -> argparse.ArgumentParser:
     """ Get a parser with all the options set to serve the tournament web UI. """
 
-    parser = argparse.ArgumentParser(
-        description = "Start a simple HTTP server that serves a web UI for viewing capture tournament results."
-    )
+    parser = argparse.ArgumentParser(description = __doc__.strip())
 
     # Add logging arguments.
     pacai.core.log.set_cli_args(parser)
