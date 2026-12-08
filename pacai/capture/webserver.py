@@ -1,11 +1,11 @@
 """
-Start a simple HTTP server that serves a web UI for viewing capture tournament results.
 A simple HTTP server for viewing the results of a Capture tournament in a web browser.
 
-The web UI ('--ui-dir') is copied into a 'code' directory inside a temporary directory and served from there,
-so the original UI and tournament output files are never modified.
-If '--tournament-output-dir' is given, the copy's 'tournament-output' directory is replaced
-with a link to it. Otherwise, the UI's existing 'tournament-output' directory is left as is.
+Each run creates a new temp directory and serves files from there.
+The web UI ('--ui-dir') is copied into this temp directory,
+so the original UI files are never modified.
+The tournament output ('--tournament-output-dir') is symlinked into the temp directory,
+so new results show up live while a tournament is running.
 """
 
 import argparse
@@ -14,12 +14,13 @@ import os
 import sys
 import typing
 
+import edq.filelib.spec
 import edq.util.dirent
 
 import pacai.core.log
 
 DEFAULT_UI_DIR: str = os.getcwd()
-DEFAULT_RESULTS_DIR: str = os.path.join("tournament-output")
+DEFAULT_RESULTS_DIR: str = "tournament-output"
 UI_CODE_DIR: str = 'ui'
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -34,12 +35,14 @@ def run(args: argparse.Namespace) -> int:
     """ Serve a capture tournament web UI and its results over HTTP. """
 
     base_temp_dir = edq.util.dirent.get_temp_dir(prefix = 'pacai-capture-tournament-')
-    ui_root_dir = os.path.abspath(args.ui_dir)
     ui_temp_dir = os.path.join(base_temp_dir, UI_CODE_DIR)
     ui_tournament_output_temp_dir = os.path.join(ui_temp_dir, DEFAULT_RESULTS_DIR)
-    edq.util.dirent.copy(ui_root_dir, ui_temp_dir)
 
-    tournament_output_dir = os.path.join(ui_root_dir, DEFAULT_RESULTS_DIR)
+    ui_dir_filespec = edq.filelib.spec.FileSpec.parse(args.ui_dir)
+    ui_dir_filespec.dest = UI_CODE_DIR
+    ui_dir_filespec.create(DEFAULT_UI_DIR, base_temp_dir)
+
+    tournament_output_dir = os.path.join(ui_temp_dir, DEFAULT_RESULTS_DIR)
     if (args.tournament_output_dir is not None):
         tournament_output_dir = os.path.abspath(args.tournament_output_dir)
         edq.util.dirent.remove(ui_tournament_output_temp_dir)
@@ -52,8 +55,8 @@ def run(args: argparse.Namespace) -> int:
 
         print()
         print(f"Serving files from: {ui_temp_dir}")
+        print(f"Using the web UI from: {ui_dir_filespec.source}")
         print(f"Using the results from: {tournament_output_dir}")
-        print(f"Using the web UI from: {ui_root_dir}")
         print(f"Open in your browser: {url}")
         print()
         print("Press Ctrl+C to stop the server.")
@@ -74,13 +77,18 @@ def set_cli_args(parser: argparse.ArgumentParser) -> None:
 
     parser.add_argument('--ui-dir', dest = 'ui_dir',
             action = 'store', type = str, default = DEFAULT_UI_DIR,
-            help = ('The directory containing the web UI files to serve.'
-                    + ' Defaults to the current directory (default: %(default)s).'))
+            help = ('The directory containing the web UI to serve.'
+                    + ' This is a file spec,'
+                    + ' see https://github.com/edulinq/python-utils/blob/main/edq/filelib/README.md'
+                    + ' for the format (default: %(default)s).'))
 
     parser.add_argument('--tournament-output-dir', dest = 'tournament_output_dir',
             action = 'store', type = str, default = None,
-            help = ('The directory with the tournament output (results, logs, etc.) for the web UI to display.'
-                    + f" Used instead of the UI's '{DEFAULT_RESULTS_DIR}' directory."))
+            help = ('The output directory of a tournament run.'
+                    + " It should contain a 'results' directory"
+                    + " (with a 'results.json' file and a 'matches' directory) and a 'logs' directory."
+                    + " This directory is linked into the web UI, so new results show up live."
+                    + f" If not set, the '{DEFAULT_RESULTS_DIR}' directory inside the web UI directory is used."))
 
     parser.add_argument('--port', dest = 'port',
             action = 'store', type = int, default = 8000,
