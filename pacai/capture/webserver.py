@@ -85,9 +85,9 @@ def set_cli_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--tournament-output-dir', dest = 'tournament_output_dir',
             action = 'store', type = str, default = None,
             help = ('The output directory of a tournament run.'
-                    + " It should contain a 'results' directory"
-                    + " (with a 'results.json' file and a 'matches' directory) and a 'logs' directory."
-                    + " This directory is linked into the web UI, so new results show up live."
+                    + " It should contain a 'results' directory with one subdirectory per tournament run, named by the tournament ID."
+                    + " Each run's subdirectory should contain a 'results.json' file and a 'matches' directory."
+                    + " This directory can optionally include other tournament resources the UI implementation uses."
                     + f" If not set, the '{DEFAULT_RESULTS_DIR}' directory inside the web UI directory is used."))
 
     parser.add_argument('--port', dest = 'port',
